@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>部门打卡系统</title>
+    <style>
+        /* 这里是 CSS 样式，用来美化网页，让它看起来更整洁 */
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; text-align: center; margin-top: 50px; background-color: #f0f2f5; }
+        .container { background: white; padding: 40px; border-radius: 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); display: inline-block; width: 400px; }
+        select, button { padding: 12px; margin: 10px; font-size: 16px; border-radius: 6px; border: 1px solid #ccc; }
+        select { width: 80%; }
+        button { cursor: pointer; border: none; color: white; font-weight: bold; width: 38%; }
+        .btn-in { background-color: #28a745; } /* 绿色的上班按钮 */
+        .btn-out { background-color: #dc3545; } /* 红色的下班按钮 */
+        .btn-in:hover { background-color: #218838; }
+        .btn-out:hover { background-color: #c82333; }
+        #records-list { text-align: left; margin-top: 30px; list-style-type: none; padding: 0; }
+        li { padding: 12px 8px; border-bottom: 1px solid #eee; font-size: 14px; color: #333; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>部门员工打卡</h2>
+    
+    <!-- 员工选择下拉菜单 -->
+    <select id="employee-name">
+        <option value="" disabled selected>请选择你的姓名</option>
+        <option value="贺瑞铭">贺瑞铭</option>
+        <option value="张三">张三</option>
+        <option value="李四">李四</option>
+    </select>
+    <br>
+    
+    <!-- 触发打卡操作的按钮 -->
+    <button class="btn-in" onclick="clock('上班')">上班打卡</button>
+    <button class="btn-out" onclick="clock('下班')">下班打卡</button>
+
+    <hr style="margin: 30px 0; border: 0; border-top: 1px solid #eee;">
+    
+    <h3>今日打卡记录</h3>
+    <!-- 这里是一个空列表，稍后 JavaScript 会把服务器里的记录填到这里 -->
+    <ul id="records-list">
+        <li>加载中...</li>
+    </ul>
+</div>
+
+<script>
+    // 这部分是 JavaScript，负责网页的动态逻辑
+
+    // 当网页一打开，就立刻去服务器获取历史打卡记录
+    window.onload = fetchRecords;
+
+    // 功能 1：向服务器要打卡记录
+    async function fetchRecords() {
+        try {
+            // 向我们在 server.js 中写好的 GET /api/records 接口发请求
+            const response = await fetch('/api/records');
+            const records = await response.json(); // 把服务器返回的数据解析成 JSON
+            
+            const list = document.getElementById('records-list');
+            list.innerHTML = ''; // 先清空列表里的内容
+
+            // 如果没有记录，显示提示语
+            if (records.length === 0) {
+                list.innerHTML = '<li>暂无打卡记录</li>';
+                return;
+            }
+
+            // 遍历所有记录，把它们一条条显示在网页上
+            records.forEach(record => {
+                const li = document.createElement('li');
+                li.innerHTML = `<strong>${record.name}</strong> - ${record.type} <span style="float:right; color:#888;">${record.time}</span>`;
+                list.appendChild(li);
+            });
+        } catch (error) {
+            console.error('获取记录失败:', error);
+        }
+    }
+
+    // 功能 2：发送打卡信息给服务器
+    async function clock(type) {
+        // 获取下拉菜单里选中的名字
+        const name = document.getElementById('employee-name').value;
+        
+        // 如果没选名字，弹出警告并停止运行
+        if (!name) {
+            alert('请先在下拉菜单中选择你的姓名！');
+            return;
+        }
+
+        try {
+            // 向我们在 server.js 中写好的 POST /api/clock 接口发送数据
+            const response = await fetch('/api/clock', {
+                method: 'POST', // 使用 POST 方法提交数据
+                headers: { 'Content-Type': 'application/json' }, // 告诉服务器我们要发 JSON 格式的数据
+                body: JSON.stringify({ name: name, type: type }) // 把名字和打卡类型打包成 JSON 发送
+            });
+
+            const result = await response.json();
+            
+            // 如果服务器返回成功，弹出提示，并刷新下面的记录列表
+            if (result.success) {
+                alert(result.message);
+                fetchRecords(); // 重新向服务器获取最新记录并显示
+            }
+        } catch (error) {
+            alert('打卡失败，请检查网络或服务器是否开启！');
+            console.error('打卡错误:', error);
+        }
+    }
+</script>
+
+</body>
+</html>
