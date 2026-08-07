@@ -116,43 +116,46 @@
         startContinuousTracking();
     };
 
-   // 功能 1：极速版 - 将经纬度翻译成具体地址
+  // 功能 1：高德地图企业级极速解析（精确到街道门牌号）
     async function translateCoordinatesToAddress(lat, lon) {
-        // 1. 创建一个“控制器”，用来在超时的时候强行中断网络请求
-        const controller = new AbortController();
+        // ⚠️ 请将下面引号里的内容，替换为你刚刚在高德控制台申请的 Web服务 Key
+        const amapKey = "d56b73acbe294b36de9ac24018a2b6c9"; 
         
-        // 2. 设定一个 2.5 秒的定时炸弹。如果 2.5 秒还没解析完，就触发中断
-        const timeoutId = setTimeout(() => controller.abort(), 2500);
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 3000); // 3秒超时保护
 
         try {
-            // 3. 更换为响应速度极快的备用免费接口
-            const url = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=zh`;
+            // 高德 API 的要求是：经度 (longitude) 在前，纬度 (latitude) 在后，中间用逗号隔开
+            const url = `https://restapi.amap.com/v3/geocode/regeo?output=json&location=${lon},${lat}&key=${amapKey}`;
             
-            // 发送请求，并将控制器绑定到这个请求上
             const response = await fetch(url, { signal: controller.signal });
             const data = await response.json();
             
-            // 4. 请求成功回来了，赶紧拆除定时炸弹
             clearTimeout(timeoutId); 
 
-            if (data) {
-                // 提取返回数据中的省、市、区/街道信息，并拼接在一起
-                let address = `${data.principalSubdivision || ''} ${data.city || ''} ${data.locality || ''}`.trim();
-                return address || `坐标定位: ${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+            // 判断高德服务器是否成功返回了数据 (status 为 "1" 代表成功)
+            if (data.status === "1" && data.regeocode) {
+                // formatted_address 包含了省、市、区、街道、门牌号的完整信息
+                let address = data.regeocode.formatted_address;
+                
+                // 为了让显示更简洁，我们可以去掉省份和城市（根据你的实际需求，这行代码可以删除）
+                // 例如把 "广东省深圳市南山区粤海街道" 截取一下
+                // address = address.replace(/.*?省.*?市/, ''); 
+
+                return address;
             }
-            return "位置解析未响应";
+            return `定位成功: ${lat.toFixed(4)}, ${lon.toFixed(4)}`;
             
         } catch (error) {
-            // 5. 错误处理：如果是我们自己触发的超时中断
             if (error.name === 'AbortError') {
-                console.log("解析地址超时，为保证体验已自动截断");
-                return `定位(网络慢): ${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+                console.log("解析超时，自动截断");
+            } else {
+                console.error("高德地图解析失败", error);
             }
-            // 其他网络错误
-            console.error("地址翻译失败", error);
-            return "位置服务不可用";
+            return `坐标定位: ${lat.toFixed(4)}, ${lon.toFixed(4)}`;
         }
     }
+
     // 功能 2：持续监听设备位置
     function startContinuousTracking() {
         const displayDiv = document.getElementById('location-display');
