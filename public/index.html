@@ -116,32 +116,47 @@
         startContinuousTracking();
     };
 
-  // 功能 1：高德地图企业级极速解析（精确到街道门牌号）
+ // 功能 1：高德地图企业级极速解析（智能提取具体建筑/地标名称）
     async function translateCoordinatesToAddress(lat, lon) {
-        // ⚠️ 请将下面引号里的内容，替换为你刚刚在高德控制台申请的 Web服务 Key
+        // ⚠️ 请务必确保这里填入的是你申请的高德 Key
         const amapKey = "d56b73acbe294b36de9ac24018a2b6c9"; 
         
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 3000); // 3秒超时保护
+        const timeoutId = setTimeout(() => controller.abort(), 3000);
 
         try {
-            // 高德 API 的要求是：经度 (longitude) 在前，纬度 (latitude) 在后，中间用逗号隔开
-            const url = `https://restapi.amap.com/v3/geocode/regeo?output=json&location=${lon},${lat}&key=${amapKey}`;
+            // 【核心修改 1】：在 URL 末尾加上了 &extensions=all
+            // 这会要求高德返回该坐标周边的具体建筑、公司、园区等详细信息
+            const url = `https://restapi.amap.com/v3/geocode/regeo?output=json&location=${lon},${lat}&key=${amapKey}&extensions=all`;
             
             const response = await fetch(url, { signal: controller.signal });
             const data = await response.json();
             
             clearTimeout(timeoutId); 
 
-            // 判断高德服务器是否成功返回了数据 (status 为 "1" 代表成功)
             if (data.status === "1" && data.regeocode) {
-                // formatted_address 包含了省、市、区、街道、门牌号的完整信息
+                // 这是基础的街道地址
                 let address = data.regeocode.formatted_address;
-                
-                // 为了让显示更简洁，我们可以去掉省份和城市（根据你的实际需求，这行代码可以删除）
-                // 例如把 "广东省深圳市南山区粤海街道" 截取一下
-                // address = address.replace(/.*?省.*?市/, ''); 
+                let specificLocation = "";
 
+                // 【核心修改 2】：尝试提取具体的 AOI (园区、封闭区域) 或 POI (具体建筑、公司)
+                
+                // 优先查找 AOI (兴趣面，例如：中国汽研园区)
+                if (data.regeocode.aois && data.regeocode.aois.length > 0) {
+                    specificLocation = data.regeocode.aois[0].name;
+                } 
+                // 如果没有 AOI，则查找距离最近的 POI (兴趣点，例如：某某大楼)
+                else if (data.regeocode.pois && data.regeocode.pois.length > 0) {
+                    specificLocation = data.regeocode.pois[0].name;
+                }
+
+                // 如果成功找到了具体建筑名称，将其与基础地址组合显示
+                if (specificLocation) {
+                    // 可以根据个人喜好缩减基础地址的长度，这里保留了完整地址作为辅助
+                    return `${specificLocation} (${address})`;
+                }
+                
+                // 如果在荒郊野外没有具体地标，就回退到只显示街道地址
                 return address;
             }
             return `定位成功: ${lat.toFixed(4)}, ${lon.toFixed(4)}`;
