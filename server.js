@@ -12,34 +12,47 @@ app.use(express.static('public'));
 // 内存数据库
 let records = []; 
 
-// 接口 1：员工打卡 API (已修复时区问题)
+// 接口 1：员工打卡 API (包含上下班时间规则校验)
 app.post('/api/clock', (req, res) => {
     const { name, type, location } = req.body; 
     const now = new Date();
     
-    // 【核心修复 1】：生成完整时间字符串时，强制指定为北京时间，并使用 24 小时制
-    const time = now.toLocaleString('zh-CN', { 
-        timeZone: 'Asia/Shanghai', 
-        hour12: false 
-    }); 
+    const time = now.toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false }); 
+    const yearMonth = `${now.toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai', year: 'numeric' })}-${now.toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai', month: '2-digit' })}`;
     
-    // 【核心修复 2】：提取年月时也必须指定北京时间，防止在半夜跨天时出现日期计算错误
-    const year = now.toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai', year: 'numeric' });
-    const month = now.toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai', month: '2-digit' });
-    const yearMonth = `${year}-${month}`;
-    
+    // 获取当前北京时间的小时(0-23)和分钟(0-59)
+    const hour = parseInt(now.toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour: 'numeric', hour12: false }));
+    const minute = parseInt(now.toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', minute: 'numeric' }));
+
+    // --- 核心业务逻辑：计算考勤状态 ---
+    let status = '正常';
+    if (type === '上班') {
+        // 超过 9:00 (即小时>9，或者 9点且分钟>0) 算迟到
+        if (hour > 9 || (hour === 9 && minute > 0)) {
+            status = '迟到';
+        }
+    } else if (type === '下班') {
+        // 早于 18:00 (即小时<18) 算早退
+        if (hour < 18) {
+            status = '早退';
+        }
+    }
+
     const newRecord = { 
         id: Date.now(),
         name, 
         type, 
         time, 
         location, 
+        status, // 将计算好的状态存入记录中
         yearMonth, 
         timestamp: now.getTime() 
     };
     
     records.push(newRecord); 
-    res.json({ success: true, message: `${name} ${type}打卡成功！`, record: newRecord });
+    
+    // 将状态也随提示信息返回给前端
+    res.json({ success: true, message: `${name} ${type}打卡成功！(状态: ${status})`, record: newRecord });
 });
 
 // 接口 2：前台获取今日所有打卡记录 API
