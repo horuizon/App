@@ -81,9 +81,56 @@
         li { padding: 12px 10px; border-bottom: 1px solid #eee; font-size: 14px; display: flex; flex-direction: column;}
         .record-header { display: flex; justify-content: space-between; margin-bottom: 4px; }
         .record-location { font-size: 12px; color: #7f8c8d; }
-    </style>
+   /* --- 动画弹窗 (Toast) 样式 --- */
+        #toast {
+            visibility: hidden;
+            min-width: 250px;
+            background: linear-gradient(135deg, #00b09b, #96c93d);
+            color: white;
+            text-align: center;
+            border-radius: 30px;
+            padding: 16px 24px;
+            position: fixed;
+            z-index: 1000;
+            left: 50%;
+            top: 20px;
+            font-size: 16px;
+            font-weight: bold;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+            /* 将弹窗向左平移自身宽度的一半，使其绝对居中 */
+            transform: translateX(-50%);
+        }
+
+        /* 触发动画的类名 */
+        #toast.show {
+            visibility: visible;
+            /* 0.5s 滑入，停留2秒后，0.5s 淡出 */
+            animation: slideDownFade 0.5s, fadeOut 0.5s 2.5s forwards;
+        }
+
+        /* 滑入动画关键帧 */
+        @keyframes slideDownFade {
+            from { top: -50px; opacity: 0; }
+            to { top: 20px; opacity: 1; }
+        }
+
+        /* 淡出动画关键帧 */
+        @keyframes fadeOut {
+            from { opacity: 1; }
+            to { opacity: 0; visibility: hidden; }
+        }
+        
+        /* 状态标签样式 */
+        .status-badge {
+            font-size: 12px; padding: 2px 6px; border-radius: 4px; margin-left: 8px; color: white;
+        }
+        .status-normal { background-color: #28a745; }
+        .status-abnormal { background-color: #dc3545; }
+   </style>
 </head>
 <body>
+<!-- 动画弹窗容器 -->
+<div id="toast">这里是提示信息</div>
 
 <div class="container">
     <h2>🚀 智能打卡系统</h2>
@@ -116,7 +163,7 @@
         startContinuousTracking();
     };
 
- // 功能 1：高德地图企业级极速解析（已修复火星坐标系偏移问题）
+    // 功能 1：高德地图企业级极速解析（已修复火星坐标系偏移问题）
     async function translateCoordinatesToAddress(lat, lon) {
         // ⚠️ 记得填入你的高德 Key
         const amapKey = "d56b73acbe294b36de9ac24018a2b6c9"; 
@@ -163,7 +210,6 @@
             return `坐标定位: ${lat.toFixed(4)}, ${lon.toFixed(4)}`;
         }
     }
-
     // 功能 2：持续监听设备位置
     function startContinuousTracking() {
         const displayDiv = document.getElementById('location-display');
@@ -272,7 +318,88 @@
             document.body.removeChild(link);
         } catch (error) { console.error('导出错误:', error); }
     }
+// 触发动画弹窗的专属函数
+    function showToast(message, isAbnormal = false) {
+        const toast = document.getElementById("toast");
+        toast.innerText = message;
+        // 如果迟到或早退，弹窗变成红色警告色
+        if (isAbnormal) {
+            toast.style.background = "linear-gradient(135deg, #ff416c, #ff4b2b)";
+        } else {
+            toast.style.background = "linear-gradient(135deg, #00b09b, #96c93d)";
+        }
+        
+        // 添加 class 触发 CSS 动画
+        toast.className = "show";
+        
+        // 3秒后移除 class，以便下次能够再次触发
+        setTimeout(() => { toast.className = toast.className.replace("show", ""); }, 3000);
+    }
+
+    // 更新后的打卡函数
+    async function clock(type) {
+        const name = document.getElementById('employee-name').value.trim();
+        if (!name) {
+            showToast('⚠️ 请先输入你的姓名！', true);
+            return;
+        }
+
+        try {
+            const response = await fetch('/api/clock', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name: name, type: type, location: currentRealAddress })
+            });
+
+            const result = await response.json();
+            if (result.success) {
+                document.getElementById('employee-name').value = '';
+                
+                // 判断是否迟到/早退，用于决定弹窗颜色
+                const isAbnormal = result.record.status === '迟到' || result.record.status === '早退';
+                
+                // 呼出绚丽的动画弹窗！
+                showToast(`🎉 ${result.message}`, isAbnormal);
+                
+                fetchRecords(); 
+            }
+        } catch (error) {
+            showToast('❌ 打卡失败，请检查网络连接！', true);
+        }
+    }
+
+    // 更新后的记录拉取函数 (在列表中展示状态)
+    async function fetchRecords() {
+        try {
+            const response = await fetch('/api/records');
+            const records = await response.json();
+            const list = document.getElementById('records-list');
+            list.innerHTML = ''; 
+
+            if (records.length === 0) {
+                list.innerHTML = '<li><center>暂无打卡记录</center></li>';
+                return;
+            }
+
+            records.forEach(record => {
+                const li = document.createElement('li');
+                // 根据状态赋予不同的颜色标签
+                const statusClass = record.status === '正常' ? 'status-normal' : 'status-abnormal';
+                
+                li.innerHTML = `
+                    <div class="record-header">
+                        <strong>${record.name} - ${record.type} <span class="status-badge ${statusClass}">${record.status || '正常'}</span></strong> 
+                        <span style="color:#888;">${record.time}</span>
+                    </div>
+                    <div class="record-location">📍 ${record.location || '未知'}</div>
+                `;
+                list.appendChild(li);
+            });
+        } catch (error) {
+            console.error('获取记录失败:', error);
+        }
+    }
 </script>
 
 </body>
-</html>
+</html> 
