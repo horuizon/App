@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>考勤后台管理系统</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            background-color: #f4f6f9;
+            color: #333;
+        }
+
+        /* 登录遮罩弹窗 */
+        #login-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(5px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        .login-card {
+            background: white;
+            padding: 30px 40px;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+            text-align: center;
+            width: 320px;
+        }
+        .login-card input {
+            width: 90%;
+            padding: 10px;
+            margin: 15px 0;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+            font-size: 16px;
+        }
+
+        /* 主界面控制板 */
+        .main-content {
+            display: none; /* 验证成功后通过 JS 显示 */
+            max-width: 1000px;
+            margin: 40px auto;
+            padding: 20px;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        /* 筛选面板 */
+        .filter-panel {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+        }
+
+        .filter-panel input {
+            padding: 8px 12px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+
+        /* 按钮通用样式 */
+        button {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: opacity 0.2s;
+        }
+        button:hover { opacity: 0.85; }
+        .btn-primary { background-color: #4f46e5; color: white; }
+        .btn-secondary { background-color: #6b7280; color: white; }
+        .btn-success { background-color: #10b981; color: white; }
+
+        /* 数据表格样式 */
+        .table-container {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+            overflow-x: auto;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+        }
+        th, td {
+            padding: 14px 16px;
+            border-bottom: 1px solid #edf2f7;
+            font-size: 14px;
+        }
+        th { background-color: #f8fafc; color: #475569; }
+        tr:hover { background-color: #f8fafc; }
+        
+        .badge {
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        .badge-in { background-color: #d1fae5; color: #065f46; }
+        .badge-out { background-color: #fee2e2; color: #991b1b; }
+    </style>
+</head>
+<body>
+
+<!-- 1. 登录验证弹窗 -->
+<div id="login-overlay">
+    <div class="login-card">
+        <h2>🔒 管理员验证</h2>
+        <input type="password" id="admin-password" placeholder="请输入管理员密码">
+        <br>
+        <button class="btn-primary" style="width:100%" onclick="login()">登录后台</button>
+    </div>
+</div>
+
+<!-- 2. 后台管理主界面 -->
+<div class="main-content" id="admin-main">
+    <div class="header">
+        <h2>📊 部门考勤管理后台</h2>
+        <button class="btn-success" onclick="exportFilteredExcel()">导出当前筛选报表</button>
+    </div>
+
+    <!-- 筛选面板 -->
+    <div class="filter-panel">
+        <label>按姓名搜索：</label>
+        <input type="text" id="filter-name" placeholder="输入员工姓名...">
+        
+        <label>按月份筛选：</label>
+        <input type="month" id="filter-month">
+
+        <button class="btn-primary" onclick="loadRecords()">查询</button>
+        <button class="btn-secondary" onclick="resetFilters()">重置</button>
+    </div>
+
+    <!-- 数据表格 -->
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th>员工姓名</th>
+                    <th>打卡类型</th>
+                    <th>打卡时间</th>
+                    <th>具体位置信息</th>
+                </tr>
+            </thead>
+            <tbody id="records-table-body">
+                <tr><td colspan="4" style="text-align:center;">请先查询数据...</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    let currentData = []; // 保存当前筛选出来的打卡数据
+
+    // 管理员登录函数
+    async function login() {
+        const password = document.getElementById('admin-password').value;
+        if (!password) {
+            alert('请输入密码！');
+            return;
+        }
+
+        try {
+            const response = await fetch('/api/admin/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ password })
+            });
+
+            const result = await response.json();
+            if (result.success) {
+                // 验证成功，隐藏密码框，显示管理面板
+                document.getElementById('login-overlay').style.display = 'none';
+                document.getElementById('admin-main').style.display = 'block';
+                loadRecords(); // 自动拉取数据
+            } else {
+                alert(result.message);
+            }
+        } catch (error) {
+            alert('登录失败，请检查网络！');
+        }
+    }
+
+    // 加载/筛选历史打卡记录
+    async function loadRecords() {
+        const name = document.getElementById('filter-name').value;
+        const month = document.getElementById('filter-month').value;
+
+        try {
+            // 将筛选参数拼接到 URL 中发送给后端
+            const response = await fetch(`/api/admin/records?name=${encodeURIComponent(name)}&month=${encodeURIComponent(month)}`);
+            currentData = await response.json();
+
+            const tbody = document.getElementById('records-table-body');
+            tbody.innerHTML = '';
+
+            if (currentData.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; color:#999;">未找到匹配的考勤记录</td></tr>';
+                return;
+            }
+
+            currentData.forEach(item => {
+                const tr = document.createElement('tr');
+                const badgeClass = item.type === '上班' ? 'badge-in' : 'badge-out';
+                tr.innerHTML = `
+                    <td><strong>${item.name}</strong></td>
+                    <td><span class="badge ${badgeClass}">${item.type}</span></td>
+                    <td>${item.time}</td>
+                    <td>📍 ${item.location || '未知'}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        } catch (error) {
+            console.error('加载记录失败:', error);
+        }
+    }
+
+    // 重置筛选条件
+    function resetFilters() {
+        document.getElementById('filter-name').value = '';
+        document.getElementById('filter-month').value = '';
+        loadRecords();
+    }
+
+    // 导出当前筛选后的结果为 CSV
+    function exportFilteredExcel() {
+        if (currentData.length === 0) {
+            alert('当前没有可导出的数据！');
+            return;
+        }
+
+        let csvContent = "姓名,打卡类型,打卡时间,打卡位置\n";
+        currentData.forEach(item => {
+            csvContent += `${item.name},${item.type},${item.time},"${item.location || '未知'}"\n`;
+        });
+
+        const bom = "\uFEFF";
+        const blob = new Blob([bom + csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.setAttribute("href", url);
+        link.setAttribute("download", `考勤导出报表_${new Date().toLocaleDateString()}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    }
+</script>
+
+</body>
+</html>
