@@ -3,75 +3,158 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>部门打卡系统</title>
+    <title>现代化智能打卡系统</title>
     <style>
-        /* 这里是 CSS 样式，用来美化网页，让它看起来更整洁 */
-        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; text-align: center; margin-top: 50px; background-color: #f0f2f5; }
-        .container { background: white; padding: 40px; border-radius: 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); display: inline-block; width: 400px; }
-        select, button { padding: 12px; margin: 10px; font-size: 16px; border-radius: 6px; border: 1px solid #ccc; }
-        select { width: 80%; }
-        button { cursor: pointer; border: none; color: white; font-weight: bold; width: 38%; }
-        .btn-in { background-color: #28a745; } /* 绿色的上班按钮 */
-        .btn-out { background-color: #dc3545; } /* 红色的下班按钮 */
-        .btn-in:hover { background-color: #218838; }
-        .btn-out:hover { background-color: #c82333; }
-        #records-list { text-align: left; margin-top: 30px; list-style-type: none; padding: 0; }
-        li { padding: 12px 8px; border-bottom: 1px solid #eee; font-size: 14px; color: #333; }
+        /* 基础重置与动态渐变背景 */
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            margin: 0; 
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #333;
+        }
+
+        /* 核心卡片样式与入场动画 */
+        .container { 
+            background: rgba(255, 255, 255, 0.95); 
+            padding: 40px; 
+            border-radius: 16px; 
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2); 
+            width: 90%;
+            max-width: 400px; 
+            text-align: center;
+            /* 触发下方定义的入场动画 */
+            animation: popIn 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        @keyframes popIn {
+            0% { opacity: 0; transform: scale(0.8) translateY(20px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+
+        h2 { margin-top: 0; color: #2c3e50; }
+
+        /* 输入框样式 */
+        input[type="text"] { 
+            width: 85%; 
+            padding: 12px; 
+            margin: 15px 0; 
+            font-size: 16px; 
+            border-radius: 8px; 
+            border: 2px solid #e0e0e0; 
+            outline: none;
+            transition: border-color 0.3s ease;
+        }
+        
+        input[type="text"]:focus { border-color: #667eea; }
+
+        /* 按钮通用动画样式 */
+        button { 
+            padding: 12px; 
+            margin: 10px; 
+            font-size: 16px; 
+            border-radius: 30px; /* 圆角按钮更显现代 */
+            border: none; 
+            color: white; 
+            font-weight: bold; 
+            width: 40%;
+            cursor: pointer;
+            transition: all 0.3s ease; /* 让所有的变化都有平滑的过渡动画 */
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        /* 按钮悬停动画效果 */
+        button:hover { 
+            transform: translateY(-3px); 
+            box-shadow: 0 7px 12px rgba(0,0,0,0.15);
+        }
+        button:active { transform: translateY(1px); } /* 点击时的按下效果 */
+
+        .btn-in { background: linear-gradient(45deg, #11998e, #38ef7d); }
+        .btn-out { background: linear-gradient(45deg, #cb2d3e, #ef473a); }
+        .btn-export { width: 85%; background: linear-gradient(45deg, #2980b9, #8e44ad); margin-top: 20px;}
+
+        /* 记录列表样式 */
+        #records-list { text-align: left; margin-top: 20px; list-style-type: none; padding: 0; max-height: 200px; overflow-y: auto; }
+        li { padding: 12px 10px; border-bottom: 1px solid #eee; font-size: 14px; display: flex; flex-direction: column;}
+        .record-header { display: flex; justify-content: space-between; margin-bottom: 4px; }
+        .record-location { font-size: 12px; color: #7f8c8d; }
     </style>
 </head>
 <body>
 
 <div class="container">
-    <h2>部门员工打卡</h2>
+    <h2>🚀 智能打卡系统</h2>
     
-    <!-- 员工选择下拉菜单 -->
-    <select id="employee-name">
-        <option value="" disabled selected>请选择你的姓名</option>
-        <option value="贺瑞铭">贺瑞铭</option>
-        <option value="张三">张三</option>
-        <option value="李四">李四</option>
-    </select>
+    <!-- 改为文本输入框，允许员工自己打字 -->
+    <input type="text" id="employee-name" placeholder="请输入姓名，例如：贺瑞铭">
     <br>
     
-    <!-- 触发打卡操作的按钮 -->
     <button class="btn-in" onclick="clock('上班')">上班打卡</button>
     <button class="btn-out" onclick="clock('下班')">下班打卡</button>
 
-    <hr style="margin: 30px 0; border: 0; border-top: 1px solid #eee;">
+    <hr style="margin: 25px 0; border: 0; border-top: 1px dashed #ccc;">
     
-    <h3>今日打卡记录</h3>
-    <!-- 这里是一个空列表，稍后 JavaScript 会把服务器里的记录填到这里 -->
+    <h3>今日动态记录</h3>
     <ul id="records-list">
         <li>加载中...</li>
     </ul>
+
+    <button class="btn-export" onclick="exportToExcel()">下载 Excel 报表</button>
 </div>
 
 <script>
-    // 这部分是 JavaScript，负责网页的动态逻辑
-
-    // 当网页一打开，就立刻去服务器获取历史打卡记录
     window.onload = fetchRecords;
 
-    // 功能 1：向服务器要打卡记录
+    // 封装获取地理位置的函数 (返回 Promise 以便使用 async/await)
+    function getLocation() {
+        return new Promise((resolve, reject) => {
+            if (!navigator.geolocation) {
+                reject("浏览器不支持获取位置");
+            } else {
+                // 请求当前位置
+                navigator.geolocation.getCurrentPosition(
+                    (position) => {
+                        // 获取成功，拼接经纬度
+                        const lat = position.coords.latitude.toFixed(4);
+                        const lon = position.coords.longitude.toFixed(4);
+                        resolve(`经度:${lon}, 纬度:${lat}`);
+                    },
+                    (error) => {
+                        // 用户拒绝或获取失败
+                        reject("未授权或无法获取位置");
+                    },
+                    { timeout: 10000 } // 最多等待 10 秒
+                );
+            }
+        });
+    }
+
     async function fetchRecords() {
         try {
-            // 向我们在 server.js 中写好的 GET /api/records 接口发请求
             const response = await fetch('/api/records');
-            const records = await response.json(); // 把服务器返回的数据解析成 JSON
-            
+            const records = await response.json();
             const list = document.getElementById('records-list');
-            list.innerHTML = ''; // 先清空列表里的内容
+            list.innerHTML = ''; 
 
-            // 如果没有记录，显示提示语
             if (records.length === 0) {
-                list.innerHTML = '<li>暂无打卡记录</li>';
+                list.innerHTML = '<li><center>暂无打卡记录</center></li>';
                 return;
             }
 
-            // 遍历所有记录，把它们一条条显示在网页上
             records.forEach(record => {
                 const li = document.createElement('li');
-                li.innerHTML = `<strong>${record.name}</strong> - ${record.type} <span style="float:right; color:#888;">${record.time}</span>`;
+                // 在列表中展示新加入的位置信息
+                li.innerHTML = `
+                    <div class="record-header">
+                        <strong>${record.name} - ${record.type}</strong> 
+                        <span style="color:#888;">${record.time}</span>
+                    </div>
+                    <div class="record-location">📍 位置: ${record.location || '未知'}</div>
+                `;
                 list.appendChild(li);
             });
         } catch (error) {
@@ -79,35 +162,70 @@
         }
     }
 
-    // 功能 2：发送打卡信息给服务器
     async function clock(type) {
-        // 获取下拉菜单里选中的名字
-        const name = document.getElementById('employee-name').value;
-        
-        // 如果没选名字，弹出警告并停止运行
+        const name = document.getElementById('employee-name').value.trim();
         if (!name) {
-            alert('请先在下拉菜单中选择你的姓名！');
+            alert('请先输入你的姓名！');
             return;
         }
 
+        let userLocation = "位置获取中...";
         try {
-            // 向我们在 server.js 中写好的 POST /api/clock 接口发送数据
+            // 尝试获取位置，会触发浏览器的权限弹窗
+            userLocation = await getLocation();
+        } catch (err) {
+            alert("温馨提示：" + err + "。将以无位置状态打卡。");
+            userLocation = "未提供位置";
+        }
+
+        try {
             const response = await fetch('/api/clock', {
-                method: 'POST', // 使用 POST 方法提交数据
-                headers: { 'Content-Type': 'application/json' }, // 告诉服务器我们要发 JSON 格式的数据
-                body: JSON.stringify({ name: name, type: type }) // 把名字和打卡类型打包成 JSON 发送
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                // 把姓名、类型和获取到的位置一起发给服务器
+                body: JSON.stringify({ name: name, type: type, location: userLocation })
             });
 
             const result = await response.json();
-            
-            // 如果服务器返回成功，弹出提示，并刷新下面的记录列表
             if (result.success) {
-                alert(result.message);
-                fetchRecords(); // 重新向服务器获取最新记录并显示
+                // 打卡成功后，清空输入框，方便下一个人输入
+                document.getElementById('employee-name').value = '';
+                fetchRecords(); 
             }
         } catch (error) {
-            alert('打卡失败，请检查网络或服务器是否开启！');
-            console.error('打卡错误:', error);
+            alert('打卡失败，请检查网络！');
+        }
+    }
+
+    async function exportToExcel() {
+        try {
+            const response = await fetch('/api/records');
+            const records = await response.json();
+
+            if (records.length === 0) {
+                alert('当前没有任何打卡记录可以导出！');
+                return;
+            }
+
+            // 更新表头，加入“打卡位置”列
+            let csvContent = "姓名,打卡类型,打卡时间,打卡位置\n";
+
+            records.forEach(record => {
+                // 防止位置里的逗号破坏 CSV 格式，给位置加上双引号
+                csvContent += `${record.name},${record.type},${record.time},"${record.location || '未知'}"\n`;
+            });
+
+            const bom = "\uFEFF";
+            const blob = new Blob([bom + csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.setAttribute("href", url);
+            link.setAttribute("download", "今日智能打卡记录.csv");
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        } catch (error) {
+            console.error('导出错误:', error);
         }
     }
 </script>
