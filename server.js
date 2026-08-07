@@ -21,19 +21,16 @@ app.get('/api/records', (req, res) => {
 
 // 接口 B：当前端有人点击打卡时，接收数据并记录下来
 app.post('/api/clock', (req, res) => {
-    // 从前端发送过来的请求体 (req.body) 中，提取出员工名字 (name) 和打卡类型 (type)
-    const { name, type } = req.body; 
+    // 从请求体中多提取一个 location 字段
+    const { name, type, location } = req.body; 
     
-    // 获取当前的系统时间，并转换为中国的本地时间格式
     const time = new Date().toLocaleString('zh-CN'); 
     
-    // 把这三个信息打包成一条新记录
-    const newRecord = { name, type, time };
+    // 把 location 也打包进新记录里
+    const newRecord = { name, type, time, location };
     
-    // 把新记录塞进我们的 records 数组里保存
     records.push(newRecord); 
     
-    // 告诉前端网页：打卡成功了！
     res.json({ success: true, message: `${name} ${type}打卡成功！`, record: newRecord });
 });
 
