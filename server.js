@@ -12,16 +12,21 @@ app.use(express.static('public'));
 // 内存数据库
 let records = []; 
 
-// 接口 1：员工打卡 API
+// 接口 1：员工打卡 API (已修复时区问题)
 app.post('/api/clock', (req, res) => {
     const { name, type, location } = req.body; 
     const now = new Date();
     
-    // 生成标准的中文时间格式
-    const time = now.toLocaleString('zh-CN'); 
+    // 【核心修复 1】：生成完整时间字符串时，强制指定为北京时间，并使用 24 小时制
+    const time = now.toLocaleString('zh-CN', { 
+        timeZone: 'Asia/Shanghai', 
+        hour12: false 
+    }); 
     
-    // 提取年和月 (格式如 "2026-08")，专门用于管理员按月份筛选
-    const yearMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    // 【核心修复 2】：提取年月时也必须指定北京时间，防止在半夜跨天时出现日期计算错误
+    const year = now.toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai', year: 'numeric' });
+    const month = now.toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai', month: '2-digit' });
+    const yearMonth = `${year}-${month}`;
     
     const newRecord = { 
         id: Date.now(),
@@ -57,19 +62,15 @@ app.get('/api/admin/records', (req, res) => {
     const { name, month } = req.query; 
     let filtered = [...records];
 
-    // 1. 按姓名筛选（不区分大小写，支持模糊搜索）
     if (name && name.trim() !== '') {
         filtered = filtered.filter(r => r.name.toLowerCase().includes(name.trim().toLowerCase()));
     }
 
-    // 2. 按月份筛选 (如 "2026-08")
     if (month && month.trim() !== '') {
         filtered = filtered.filter(r => r.yearMonth === month.trim());
     }
 
-    // 3. 按打卡时间倒序排列（最新的打卡记录放在最前面）
     filtered.sort((a, b) => b.timestamp - a.timestamp);
-
     res.json(filtered);
 });
 
